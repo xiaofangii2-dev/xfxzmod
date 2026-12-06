@@ -21,18 +21,14 @@ public class Prefs {
         Properties p = new Properties();
         File f = new File(ctx.getExternalFilesDir(null), FILE_NAME);
         if (f.exists()) {
-            try (FileInputStream in = new FileInputStream(f)) {
-                p.load(in);
-            } catch (Exception ignored) {}
+            try (FileInputStream in = new FileInputStream(f)) { p.load(in); } catch (Exception ignored) {}
         }
         return p;
     }
 
     private static void save(Context ctx, Properties p) {
         File f = new File(ctx.getExternalFilesDir(null), FILE_NAME);
-        try (FileOutputStream out = new FileOutputStream(f)) {
-            p.store(out, null);
-        } catch (Exception ignored) {}
+        try (FileOutputStream out = new FileOutputStream(f)) { p.store(out, null); } catch (Exception ignored) {}
     }
 
     public static void saveConnection(Context ctx, String ip, String token) {
@@ -45,26 +41,21 @@ public class Prefs {
     public static String getIp(Context ctx) { return load(ctx).getProperty(KEY_IP, ""); }
     public static String getToken(Context ctx) { return load(ctx).getProperty(KEY_TOKEN, ""); }
 
-    public static boolean isDevMode(Context ctx) {
-        return Boolean.parseBoolean(load(ctx).getProperty(KEY_DEV, "false"));
-    }
+    public static boolean isDevMode(Context ctx) { return Boolean.parseBoolean(load(ctx).getProperty(KEY_DEV, "false")); }
     public static void setDevMode(Context ctx, boolean v) {
         Properties p = load(ctx);
         p.setProperty(KEY_DEV, String.valueOf(v));
         save(ctx, p);
     }
 
-    public static boolean isTpsWatchdogEnabled(Context ctx) {
-        return Boolean.parseBoolean(load(ctx).getProperty(KEY_WATCHDOG_TPS, "false"));
-    }
+    public static boolean isTpsWatchdogEnabled(Context ctx) { return Boolean.parseBoolean(load(ctx).getProperty(KEY_WATCHDOG_TPS, "false")); }
     public static void setTpsWatchdogEnabled(Context ctx, boolean v) {
         Properties p = load(ctx);
         p.setProperty(KEY_WATCHDOG_TPS, String.valueOf(v));
         save(ctx, p);
     }
     public static int getTpsThreshold(Context ctx) {
-        try { return Integer.parseInt(load(ctx).getProperty(KEY_WATCHDOG_TPS_THRESHOLD, "15")); }
-        catch (Exception e) { return 15; }
+        try { return Integer.parseInt(load(ctx).getProperty(KEY_WATCHDOG_TPS_THRESHOLD, "15")); } catch (Exception e) { return 15; }
     }
     public static void setTpsThreshold(Context ctx, int v) {
         Properties p = load(ctx);
@@ -72,17 +63,14 @@ public class Prefs {
         save(ctx, p);
     }
 
-    public static boolean isMsptWatchdogEnabled(Context ctx) {
-        return Boolean.parseBoolean(load(ctx).getProperty(KEY_WATCHDOG_MSPT, "false"));
-    }
+    public static boolean isMsptWatchdogEnabled(Context ctx) { return Boolean.parseBoolean(load(ctx).getProperty(KEY_WATCHDOG_MSPT, "false")); }
     public static void setMsptWatchdogEnabled(Context ctx, boolean v) {
         Properties p = load(ctx);
         p.setProperty(KEY_WATCHDOG_MSPT, String.valueOf(v));
         save(ctx, p);
     }
     public static int getMsptThreshold(Context ctx) {
-        try { return Integer.parseInt(load(ctx).getProperty(KEY_WATCHDOG_MSPT_THRESHOLD, "50")); }
-        catch (Exception e) { return 50; }
+        try { return Integer.parseInt(load(ctx).getProperty(KEY_WATCHDOG_MSPT_THRESHOLD, "50")); } catch (Exception e) { return 50; }
     }
     public static void setMsptThreshold(Context ctx, int v) {
         Properties p = load(ctx);
@@ -91,8 +79,7 @@ public class Prefs {
     }
 
     public static int getUpdateInterval(Context ctx) {
-        try { return Integer.parseInt(load(ctx).getProperty(KEY_UPDATE_INTERVAL, "5")); }
-        catch (Exception e) { return 5; }
+        try { return Integer.parseInt(load(ctx).getProperty(KEY_UPDATE_INTERVAL, "5")); } catch (Exception e) { return 5; }
     }
     public static void setUpdateInterval(Context ctx, int v) {
         Properties p = load(ctx);

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "xfxzpluginloader",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "name": "XFXZ Plugin Loader",
   "description": "让 .xfxzpe 文件被 Fabric 当作模组加载",
   "authors": ["xiaofangii2"],

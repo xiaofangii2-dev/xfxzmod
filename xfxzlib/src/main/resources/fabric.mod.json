@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "icon": "icon.png",
   "id": "xfxzlib",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "name": "XFXZ Lib",
   "description": "xfxzmod 的依赖库模组",
   "authors": ["xiaofangii2"],

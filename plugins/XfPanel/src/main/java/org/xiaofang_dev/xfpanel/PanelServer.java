@@ -23,7 +23,6 @@ import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import javax.net.ssl.SSLContext;
-import javax.net.ssl.SSLParameters;
 import javax.net.ssl.TrustManager;
 import javax.net.ssl.X509TrustManager;
 import java.io.IOException;
@@ -47,7 +46,7 @@ public class PanelServer {
     private static long startTime = System.currentTimeMillis();
     private static final Set<Session> SESSIONS = ConcurrentHashMap.newKeySet();
     private static final ScheduledExecutorService PUSH = Executors.newSingleThreadScheduledExecutor();
-    public static String token = "";
+    public static String[] tokens = new String[4];
 
     public PanelServer(MinecraftServer mcServer, int port) {
         this.mcServer = mcServer;
@@ -84,26 +83,51 @@ public class PanelServer {
     }
 
     private void loadOrCreateToken() {
-        Path file = Paths.get(System.getProperty("user.dir")).resolve("config/xfxz/panel.cfg");
+        // 将文件名改为 panel.xfxtnt
+        Path file = Paths.get(System.getProperty("user.dir")).resolve("config/xfxz/panel.xfxtnt");
         try {
-            if (!Files.exists(file)) {
-                Files.createDirectories(file.getParent());
-                String t = UUID.randomUUID().toString().replace("-", "");
-                Files.writeString(file, "token: " + t + "\n");
-                token = t;
-            } else {
-                for (String line : Files.readAllLines(file)) {
-                    if (line.startsWith("token:")) token = line.substring(6).trim();
+            boolean exists = Files.exists(file);
+            if (!exists) Files.createDirectories(file.getParent());
+            
+            List<String> lines = exists ? Files.readAllLines(file) : new ArrayList<>();
+            
+            for (int i = 0; i < 4; i++) {
+                String key = "token" + (i == 0 ? "" : String.valueOf(i + 1));
+                String val = null;
+                int idxToReplace = -1;
+                
+                for (int j = 0; j < lines.size(); j++) {
+                    String line = lines.get(j).trim();
+                    if (line.startsWith(key + "=") || line.startsWith(key + ":")) {
+                        val = line.substring(key.length() + 1).trim();
+                        idxToReplace = j;
+                        break;
+                    }
                 }
+                
+                if (val == null || val.isEmpty()) {
+                    val = UUID.randomUUID().toString().replace("-", "");
+                    String newLine = key + "=" + val;
+                    if (idxToReplace != -1) lines.set(idxToReplace, newLine);
+                    else lines.add(newLine);
+                }
+                tokens[i] = val;
             }
+            Files.write(file, lines);
         } catch (IOException e) {
-            token = UUID.randomUUID().toString().replace("-", "");
+            for (int i = 0; i < 4; i++) tokens[i] = UUID.randomUUID().toString().replace("-", "");
         }
     }
 
     private boolean checkToken(HttpServletRequest req) {
         String auth = req.getHeader("Authorization");
-        return auth != null && auth.equals("Bearer " + token);
+        if (auth == null || !auth.startsWith("Bearer ")) return false;
+        String[] provided = auth.substring(7).split(":");
+        if (provided.length != 4) return false;
+        for (int i = 0; i < 4; i++) {
+            if (!tokens[i].equals(provided[i])) return false;
+        }
+        return true;
     }
 
     private String statusJson() {
@@ -223,7 +247,6 @@ public class PanelServer {
 
                     String url = "https://github.com/xiaofangii2-dev/xfxzmod/releases/download/plugins/" + id + ".xfxzpe";
                     
-                    // 绕过证书校验的 HttpClient
                     TrustManager[] trustAllCerts = new TrustManager[]{
                         new X509TrustManager() {
                             public X509Certificate[] getAcceptedIssuers() { return null; }

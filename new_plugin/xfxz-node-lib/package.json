@@ -1,0 +1,8 @@
+{
+  "name": "xfxz-node-lib",
+  "version": "1.0.0",
+  "description": "XFXZ Node.js 底层运行库",
+  "main": "index.js",
+  "author": "xiaofangii2",
+  "license": "CC-BY-NC-SA-4.0"
+}

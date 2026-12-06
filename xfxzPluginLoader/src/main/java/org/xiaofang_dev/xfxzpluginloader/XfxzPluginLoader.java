@@ -23,27 +23,34 @@ public class XfxzPluginLoader implements PreLaunchEntrypoint {
 
     public static boolean reload() {
         Path root = Paths.get(System.getProperty("user.dir"));
-        Path pluginsDir = root.resolve("config/xfxz/plugins");
+        Path oldPluginsDir = root.resolve("config/xfxz/plugins");
+        Path newPluginsDir = root.resolve("config/xfxz/new_plugin");
         Path modsDir = root.resolve("mods");
-        if (!Files.exists(pluginsDir)) return false;
 
         Map<String, Path> latest = new LinkedHashMap<>();
         Map<String, String> versions = new LinkedHashMap<>();
-        try (DirectoryStream<Path> stream = Files.newDirectoryStream(pluginsDir, "*.xfxzpe")) {
-            for (Path p : stream) {
-                String fileName = p.getFileName().toString();
-                String id = fileName.substring(0, fileName.length() - ".xfxzpe".length());
-                String version = readMetaField(p, "version");
-                if (version == null) continue;
-                if (!latest.containsKey(id) || compare(version, versions.get(id)) > 0) {
-                    latest.put(id, p);
-                    versions.put(id, version);
+
+        // 1. 扫描旧结构 .xfxzpe
+        if (Files.exists(oldPluginsDir)) {
+            try (DirectoryStream<Path> stream = Files.newDirectoryStream(oldPluginsDir, "*.xfxzpe")) {
+                for (Path p : stream) {
+                    String fileName = p.getFileName().toString();
+                    String id = fileName.substring(0, fileName.length() - ".xfxzpe".length());
+                    String version = readMetaField(p, "version");
+                    if (version == null) continue;
+                    if (!latest.containsKey(id) || compare(version, versions.get(id)) > 0) {
+                        latest.put(id, p);
+                        versions.put(id, version);
+                    }
                 }
+            } catch (IOException e) {
+                LOGGER.error("扫描旧插件目录失败", e);
             }
-        } catch (IOException e) {
-            LOGGER.error("扫描插件目录失败", e);
-            return false;
         }
+
+        // 2. 扫描新结构 new_plugin（这里假设新结构也是某种打包格式或由 Node.js 处理后生成）
+        // 目前仅作为目录占位扫描，具体新插件加载逻辑待定
+        
         if (latest.isEmpty()) return false;
 
         try {
