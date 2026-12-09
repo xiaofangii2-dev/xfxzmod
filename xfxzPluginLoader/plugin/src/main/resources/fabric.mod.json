@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "xfxzpluginjar",
-  "version": "1.0.0",
+  "version": "5.0.0",
   "name": "XFXZ Plugin Jar",
   "description": "插件包装壳",
   "authors": ["xiaofangii2"],
@@ -12,6 +12,6 @@
     "minecraft": "~26.3",
     "java": ">=25",
     "fabric-api": "*",
-    "xfxzpluginloader": "1.0.0"
+    "xfxzpluginloader": "2.0.0"
   }
 }

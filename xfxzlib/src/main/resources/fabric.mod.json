@@ -15,11 +15,11 @@
   },
   "depends": {
     "fabricloader": ">=0.19.5",
-    "minecraft": "~26.3",
+    "minecraft": "~26.4",
     "java": ">=25",
     "fabric-api": "*"
   },
   "breaks": {
-    "xfxzmod": "!1.0.0"
+    "xfxzmod": "!2.0.0"
   }
 }
