@@ -5,13 +5,13 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Java-25-orange?style=flat-square&logo=openjdk" alt="Java 25"/>
   <img src="https://img.shields.io/badge/Go-1.21+-00ADD8?style=flat-square&logo=go" alt="Go"/>
-  <img src="https://img.shields.io/badge/Minecraft-26.3-4CAF50?style=flat-square" alt="Minecraft 26.3"/>
+  <img src="https://img.shields.io/badge/Minecraft-26.4-4CAF50?style=flat-square" alt="Minecraft 26.4"/>
   <img src="https://img.shields.io/badge/Fabric-0.19.5+-DBD6C5?style=flat-square" alt="Fabric"/>
 </p>
 
 # XFXZ Mod
 
-一个面向 Minecraft Fabric 26.3 服务端的综合管理模组。本来只是某人想简单做个传送指令，结果越写越多，最后硬生生搓出了一个包含维度管理、AI 对话、原生控制台增强、动态插件系统以及跨平台远程控制面板的完整生态，甚至还配了个 Android 控制端。用起来大概比你直接去后台敲指令要舒服那么一点。
+一个面向 Minecraft Fabric 26.3到26.4(未完全兼容26.4) 服务端的综合管理模组。本来只是某人想简单做个传送指令，结果越写越多，最后硬生生搓出了一个包含维度管理、AI 对话、原生控制台增强、动态插件系统以及跨平台远程控制面板的完整生态，甚至还配了个 Android 控制端。用起来大概比你直接去后台敲指令要舒服那么一点。
 
 ---
 
@@ -123,7 +123,7 @@ Termux 用户请注意，记得把 `android.aapt2FromMavenOverride` 指向系统
 
 ## 运行环境
 
-- Minecraft 26.3
+- Minecraft 26.3到26.4(未完全兼容26.4)
 - Fabric Loader 0.19.5 及以上
 - Fabric API
 - Java 25
