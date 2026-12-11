@@ -18,18 +18,16 @@ jobs:
         distribution: 'temurin'
     - name: Setup Gradle
       uses: gradle/actions/setup-gradle@v4
-    - name: Build all Fabric mods
+    - name: Build Fabric Mods
       run: ./gradlew build
-    - name: Upload Mod Artifacts
+    - name: Upload Mod Artifact
       uses: actions/upload-artifact@v4
       with:
         name: xfxz-server-mods
         path: |
-          xfxzmod/build/libs/*.jar
-          xfxzlib/build/libs/*.jar
-          xfxzPluginLoader/build/libs/*.jar
-          plugins/MyThon/build/libs/*.xfxzpe
-          plugins/XfPanel/build/libs/*.xfxzpe
+          xfxzmod/build/libs/xfxzmod-1.0.0.jar
+          xfxzlib/build/libs/xfxzlib-1.0.0.jar
+          xfxzPluginLoader/build/libs/xfxzPluginLoader-1.0.0.jar
 
   build-app:
     runs-on: ubuntu-latest
