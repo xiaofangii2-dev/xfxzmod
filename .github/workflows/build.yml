@@ -38,14 +38,21 @@ jobs:
       with:
         java-version: '25'
         distribution: 'temurin'
-    - name: Setup Android SDK
-      uses: android-actions/setup-android@v3
+    
+    - name: Setup Android SDK manually
+      run: |
+        # GitHub 的 Ubuntu 机器自带 Android SDK 环境，只需要把路径暴露给 Gradle 即可
+        echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
+        echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
+
     - name: Setup Gradle
       uses: gradle/actions/setup-gradle@v4
+      
     - name: Build Android App
       run: |
         cd xfxzapp
         ./gradlew assembleDebug -x lintVitalAnalyzeRelease -x lintVitalRelease
+        
     - name: Upload App Artifact
       uses: actions/upload-artifact@v4
       with:
