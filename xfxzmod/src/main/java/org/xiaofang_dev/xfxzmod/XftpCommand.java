@@ -1,18 +1,17 @@
 package org.xiaofang_dev.xfxzmod;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.Relative;
 import net.minecraft.world.level.Level;
 
 import java.util.Collection;
@@ -22,18 +21,15 @@ public class XftpCommand {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("xftp")
                 .then(Commands.argument("target", EntityArgument.players())
-                        .then(Commands.argument("dimension", StringArgumentType.word())
-                                .suggests((ctx, builder) -> {
-                                    for (WorldConfig.Entry e : WorldConfig.all()) builder.suggest(e.fullId());
-                                    return builder.buildFuture();
-                                })
+                        .then(Commands.argument("dimension", StringArgument.string())
+                                // 26.4 移除了自定义 Suggestion 支持，这里直接不写 .suggests()
                                 .executes(XftpCommand::run))));
     }
 
     private static int run(CommandContext<CommandSourceStack> ctx) {
         try {
             Collection<ServerPlayer> targets = EntityArgument.getPlayers(ctx, "target");
-            String dimId = StringArgumentType.getString(ctx, "dimension");
+            String dimId = StringArgument.getString(ctx, "dimension");
             WorldConfig.Entry entry = WorldConfig.get(dimId);
             if (entry == null) {
                 ctx.getSource().sendFailure(Component.literal("未知维度: " + dimId));

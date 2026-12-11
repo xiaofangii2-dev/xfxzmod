@@ -1,17 +1,17 @@
 package org.xiaofang_dev.xfxzmod;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.network.chat.Component;
 
 public class AiChatCommand {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("ai")
                 .then(Commands.literal("chat")
-                        .then(Commands.argument("enabled", BoolArgumentType.bool())
+                        .then(Commands.argument("enabled", StringArgument.string())
                                 .executes(AiChatCommand::run))));
     }
 
@@ -21,7 +21,12 @@ public class AiChatCommand {
             source.sendFailure(Component.literal("该命令只能由玩家执行"));
             return 0;
         }
-        boolean on = BoolArgumentType.getBool(ctx, "enabled");
+        String val = StringArgument.getString(ctx, "enabled").toLowerCase();
+        if (!val.equals("true") && !val.equals("false")) {
+            source.sendFailure(Component.literal("参数只能是 true 或 false"));
+            return 0;
+        }
+        boolean on = val.equals("true");
         AiChatManager.toggle(player.getUUID(), on);
         source.sendSuccess(() -> Component.literal("AI 聊天模式: " + (on ? "开启" : "关闭")), false);
         return 1;

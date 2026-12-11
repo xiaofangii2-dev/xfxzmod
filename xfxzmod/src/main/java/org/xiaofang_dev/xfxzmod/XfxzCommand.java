@@ -5,6 +5,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.network.chat.Component;
 import org.xiaofang_dev.xfxzpluginloader.XfxzPluginLoader;
 
@@ -24,27 +25,27 @@ public class XfxzCommand {
                 .then(Commands.literal("reload").executes(XfxzCommand::reload))
                 .then(Commands.literal("op")
                         .then(Commands.literal("add")
-                                .then(Commands.argument("player", StringArgumentType.word())
+                                .then(Commands.argument("player", StringArgument.string())
                                         .executes(ctx -> opAdd(ctx, true))))
                         .then(Commands.literal("rm")
-                                .then(Commands.argument("player", StringArgumentType.word())
+                                .then(Commands.argument("player", StringArgument.string())
                                         .executes(ctx -> opAdd(ctx, false))))
                         .then(Commands.literal("ls").executes(XfxzCommand::opList)))
                 .then(Commands.literal("plugins")
                         .then(Commands.literal("list").executes(ctx -> PluginsCommand.list(ctx)))
                         .then(Commands.literal("rm")
-                                .then(Commands.argument("id", StringArgumentType.word())
+                                .then(Commands.argument("id", StringArgument.string())
                                         .executes(ctx -> PluginsCommand.rm(ctx))))
                         .then(Commands.literal("add")
-                                .then(Commands.argument("id", StringArgumentType.word())
+                                .then(Commands.argument("id", StringArgument.string())
                                         .executes(ctx -> PluginsCommand.add(ctx)))))
                 .then(Commands.literal("new_plugin")
                         .then(Commands.literal("ls").executes(XfxzCommand::newPluginList))
                         .then(Commands.literal("rm")
-                                .then(Commands.argument("name", StringArgumentType.word())
+                                .then(Commands.argument("name", StringArgument.string())
                                         .executes(XfxzCommand::newPluginRm)))
                         .then(Commands.literal("add")
-                                .then(Commands.argument("id", StringArgumentType.word())
+                                .then(Commands.argument("id", StringArgument.string())
                                         .executes(XfxzCommand::newPluginAdd)))));
     }
 
@@ -65,7 +66,7 @@ public class XfxzCommand {
     }
 
     private static int opAdd(CommandContext<CommandSourceStack> ctx, boolean op) {
-        String player = StringArgumentType.getString(ctx, "player");
+        String player = StringArgument.getString(ctx, "player");
         OpConfig.setOp(player, op);
         ctx.getSource().sendSuccess(() -> Component.literal(
                 "玩家 " + player + " 的 OP 状态已设为: " + op), false);
@@ -108,7 +109,7 @@ public class XfxzCommand {
     }
 
     private static int newPluginRm(CommandContext<CommandSourceStack> ctx) {
-        String name = StringArgumentType.getString(ctx, "name");
+        String name = StringArgument.getString(ctx, "name");
         Path target = Paths.get(System.getProperty("user.dir")).resolve("config/xfxz/new_plugin").resolve(name);
         if (!Files.exists(target)) {
             ctx.getSource().sendFailure(Component.literal("未找到插件: " + name));
@@ -129,7 +130,7 @@ public class XfxzCommand {
     }
 
     private static int newPluginAdd(CommandContext<CommandSourceStack> ctx) {
-        String id = StringArgumentType.getString(ctx, "id");
+        String id = StringArgument.getString(ctx, "id");
         String baseUrl = XfxzMod.DOMESTIC_ACCELERATION ? 
                 "https://gitee.com/xiaofangii2-dev/xfxzmod/releases/download/new_plugin/" : 
                 "https://github.com/xiaofangii2-dev/xfxzmod/releases/download/new_plugin/";
