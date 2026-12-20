@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "icon": "icon.png",
+  "id": "xfxzmod-mini-server",
+  "version": "3.0.0",
+  "name": "XFXZ Mini Server",
+  "description": "轻量级服务端环境",
+  "authors": ["xiaofangii2"],
+  "license": "CC-BY-NC-SA-4.0",
+  "environment": "server",
+  "entrypoints": {
+    "main": [
+      "org.xiaofang_dev.xfxzmodminiserver.XfxzMiniServer"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.4.1",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}

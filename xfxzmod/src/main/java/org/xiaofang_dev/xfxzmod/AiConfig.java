@@ -8,7 +8,7 @@ import java.nio.file.*;
 public class AiConfig {
     public static String apiUrl = "";
     public static String apiKey = "";
-    public static String model = "";
+    public static String model = "xenon-v1.1-flash:1214b";
 
     public static void init() {
         Path dir = FabricLoader.getInstance().getConfigDir().resolve("xfxz/ai");
@@ -17,10 +17,11 @@ public class AiConfig {
             Files.createDirectories(dir);
             if (!Files.exists(file)) {
                 Files.writeString(file,
-                        "# xfxz AI 聊天配置（仅服务器端使用）\n" +
+                        "# xfxz AI 聊天配置（Xefex/1.1 协议）\n" +
+                        "# 示例: http://你的服务器:端口/v1.1/protocol/chat\n" +
                         "api_url: \n" +
                         "api_key: \n" +
-                        "model: \n");
+                        "model: xenon-v1.1-flash:1214b\n");
             }
             for (String line : Files.readAllLines(file)) {
                 line = line.trim();

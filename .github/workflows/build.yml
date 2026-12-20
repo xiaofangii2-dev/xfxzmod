@@ -28,6 +28,7 @@ jobs:
           xfxzmod/build/libs/xfxzmod-1.0.0.jar
           xfxzlib/build/libs/xfxzlib-1.0.0.jar
           xfxzPluginLoader/build/libs/xfxzPluginLoader-1.0.0.jar
+          xfxzmod-mini-server/build/libs/xfxzmod-mini-server-3.0.0.jar
 
   build-app:
     runs-on: ubuntu-latest
@@ -41,7 +42,6 @@ jobs:
     
     - name: Setup Android SDK manually
       run: |
-        # GitHub 的 Ubuntu 机器自带 Android SDK 环境，只需要把路径暴露给 Gradle 即可
         echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
         echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
 

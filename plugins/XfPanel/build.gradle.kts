@@ -18,9 +18,9 @@ repositories {
 }
 
 dependencies {
-    minecraft("com.mojang:minecraft:26.4")
+    minecraft("com.mojang:minecraft:26.4.1")
     implementation("net.fabricmc:fabric-loader:0.20.1")
-    implementation("net.fabricmc.fabric-api:fabric-api:0.169.2+26.4")
+    implementation("net.fabricmc.fabric-api:fabric-api:0.170.0+26.4.1")
 
     implementation("org.eclipse.jetty:jetty-server:11.0.20")
     implementation("org.eclipse.jetty:jetty-servlet:11.0.20")

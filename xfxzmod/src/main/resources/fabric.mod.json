@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "icon": "icon.png",
   "id": "xfxzmod",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "name": "XFXZ Mod",
   "description": "一个空架构模组",
   "authors": ["xiaofangii2"],
@@ -17,15 +17,15 @@
     "xfxzmod.mixins.json"
   ],
   "depends": {
-    "fabricloader": ">=0.19.5",
-    "minecraft": "~26.4",
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.4.1",
     "java": ">=25",
     "fabric-api": "*",
-    "xfxzlib": "2.0.0",
-    "xfxzpluginloader": "2.0.0"
+    "xfxzlib": "3.0.0",
+    "xfxzpluginloader": "3.0.0"
   },
   "breaks": {
-    "xfxzlib": "!2.0.0",
-    "xfxzpluginloader": "!2.0.0"
+    "xfxzlib": "!3.0.0",
+    "xfxzpluginloader": "!3.0.0"
   }
 }

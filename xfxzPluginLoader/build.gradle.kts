@@ -2,7 +2,7 @@ plugins {
     id("net.fabricmc.fabric-loom")
 }
 
-version = "2.0.0"
+version = "3.0.0"
 group = "org.xiaofang_dev"
 
 base {
@@ -15,21 +15,19 @@ repositories {
 }
 
 dependencies {
-    minecraft("com.mojang:minecraft:26.4")
-    implementation("net.fabricmc:fabric-loader:0.20.1")
-    implementation("net.fabricmc.fabric-api:fabric-api:0.169.2+26.4")
+    minecraft("com.mojang:minecraft:${project.property("minecraft_version")}")
+    implementation("net.fabricmc:fabric-loader:${project.property("loader_version")}")
+    implementation("net.fabricmc.fabric-api:fabric-api:${project.property("fabric_version")}")
     implementation("com.google.code.gson:gson:2.11.0")
     include("com.google.code.gson:gson:2.11.0")
+    include(project(":xfxzPluginLoader:plugin"))
 }
 
-val copyPluginJar = tasks.register<Copy>("copyPluginJar") {
-    dependsOn(project(":xfxzPluginLoader:plugin").tasks.named("jar"))
-    from(project(":xfxzPluginLoader:plugin").layout.buildDirectory.file("libs/plugin.jar"))
-    into(layout.projectDirectory.dir("src/main/resources"))
-}
-
-tasks.named("processResources") {
-    dependsOn(copyPluginJar)
+tasks.processResources {
+    inputs.property("version", project.version)
+    filesMatching("fabric.mod.json") {
+        expand("version" to project.version)
+    }
 }
 
 java {

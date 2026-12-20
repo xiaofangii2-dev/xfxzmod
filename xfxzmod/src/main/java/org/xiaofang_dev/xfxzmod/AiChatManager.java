@@ -30,14 +30,29 @@ public class AiChatManager {
 
     public static void ask(MinecraftServer server, ServerPlayer player, String message) {
         try {
+            String playerName = player.getName().getString();
+            String sessionId = "xfxz-" + playerName;
+
             JsonObject body = new JsonObject();
             body.addProperty("model", AiConfig.model);
+            
             JsonArray messages = new JsonArray();
-            JsonObject msg = new JsonObject();
-            msg.addProperty("role", "user");
-            msg.addProperty("content", message);
-            messages.add(msg);
+            JsonObject sysMsg = new JsonObject();
+            sysMsg.addProperty("role", "system");
+            sysMsg.addProperty("content", "你是 xfxz 服务器的聊天 AI Xenon。");
+            messages.add(sysMsg);
+
+            JsonObject userMsg = new JsonObject();
+            userMsg.addProperty("role", "user");
+            userMsg.addProperty("content", message);
+            messages.add(userMsg);
+
             body.add("messages", messages);
+            body.addProperty("stream", false);
+            body.addProperty("temperature", 0.7);
+            body.addProperty("max_tokens", 512);
+            body.addProperty("player", playerName);
+            body.addProperty("session_id", sessionId);
 
             HttpRequest.Builder builder = HttpRequest.newBuilder()
                     .uri(URI.create(AiConfig.apiUrl))
@@ -54,13 +69,17 @@ public class AiChatManager {
                         String reply;
                         try {
                             JsonObject json = JsonParser.parseString(resp.body()).getAsJsonObject();
-                            reply = json.getAsJsonArray("choices").get(0).getAsJsonObject()
-                                    .getAsJsonObject("message").get("content").getAsString();
+                            int code = json.get("code").getAsInt();
+                            if (code == 0) {
+                                reply = json.getAsJsonObject("data").get("reply").getAsString();
+                            } else {
+                                reply = "协议错误(" + code + "): " + json.get("message").getAsString();
+                            }
                         } catch (Exception e) {
-                            reply = "解析回复失败: " + e.getMessage() + " | 原始响应: " + resp.body();
+                            reply = "解析 Xefex 响应失败: " + e.getMessage();
                         }
                         final String r = reply;
-                        server.execute(() -> player.sendSystemMessage(Component.literal("AI: " + r)));
+                        server.execute(() -> player.sendSystemMessage(Component.literal("Xenon: " + r)));
                     })
                     .exceptionally(ex -> {
                         server.execute(() -> player.sendSystemMessage(Component.literal("AI 请求失败: " + ex.getMessage())));
