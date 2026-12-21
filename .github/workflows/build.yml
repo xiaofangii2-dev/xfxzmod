@@ -20,7 +20,7 @@ jobs:
       uses: gradle/actions/setup-gradle@v4
     - name: Build Fabric Mods
       run: ./gradlew build
-    - name: Upload Mod Artifact
+    - name: Upload Core Mods
       uses: actions/upload-artifact@v4
       with:
         name: xfxz-server-mods
@@ -28,7 +28,13 @@ jobs:
           xfxzmod/build/libs/xfxzmod-1.0.0.jar
           xfxzlib/build/libs/xfxzlib-1.0.0.jar
           xfxzPluginLoader/build/libs/xfxzPluginLoader-1.0.0.jar
-          xfxzmod-mini-server/build/libs/xfxzmod-mini-server-3.0.0.jar
+          plugins/XfPanel/build/libs/XfPanel.xfxzpe
+          plugins/MyThon/build/libs/MyThon.xfxzpe
+    - name: Upload Mini Server
+      uses: actions/upload-artifact@v4
+      with:
+        name: xfxz-mini-server
+        path: xfxzmod-mini-server/build/libs/xfxzmod-mini-server-3.0.0.jar
 
   build-app:
     runs-on: ubuntu-latest
@@ -39,20 +45,16 @@ jobs:
       with:
         java-version: '25'
         distribution: 'temurin'
-    
     - name: Setup Android SDK manually
       run: |
         echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
         echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
-
     - name: Setup Gradle
       uses: gradle/actions/setup-gradle@v4
-      
     - name: Build Android App
       run: |
         cd xfxzapp
         ./gradlew assembleDebug -x lintVitalAnalyzeRelease -x lintVitalRelease
-        
     - name: Upload App Artifact
       uses: actions/upload-artifact@v4
       with:
