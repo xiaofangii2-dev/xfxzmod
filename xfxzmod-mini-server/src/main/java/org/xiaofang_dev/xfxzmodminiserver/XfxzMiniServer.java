@@ -27,9 +27,30 @@ public class XfxzMiniServer implements ModInitializer {
         Path configRoot = FabricLoader.getInstance().getConfigDir().resolve("xfxz");
         Path miniDir = configRoot.resolve("mini");
         Path etcConfig = miniDir.resolve("etc/xfxz/config.yml");
-        Path prootExec = configRoot.resolve("depends/proot");
+
+        boolean useChroot = false;
+        int sshPort = 2222;
+
+        try {
+            Path configFile = configRoot.resolve("config.yml");
+            if (Files.exists(configFile)) {
+                for (String line : Files.readAllLines(configFile)) {
+                    line = line.trim();
+                    if (line.startsWith("use-chroot=")) useChroot = Boolean.parseBoolean(line.substring(11));
+                    else if (line.startsWith("ssh-port=")) {
+                        try { sshPort = Integer.parseInt(line.substring(9).trim()); } catch (Exception ignored) {}
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+
+        // 全部使用 depends 目录里的软链接
+        Path dependsDir = configRoot.resolve("depends");
+        Path prootExec = dependsDir.resolve("proot");
+        Path chrootExec = dependsDir.resolve("chroot");
 
         String prootCmd = Files.exists(prootExec) ? prootExec.toAbsolutePath().toString() : "proot";
+        String chrootCmd = Files.exists(chrootExec) ? chrootExec.toAbsolutePath().toString() : "chroot";
 
         try {
             if (!Files.exists(miniDir)) {
@@ -53,7 +74,7 @@ public class XfxzMiniServer implements ModInitializer {
 
             if (!Files.exists(etcConfig)) {
                 LOGGER.info("正在进行首次环境初始化，请稍候...");
-                
+
                 String initScript = "export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; " +
                         "export DEBIAN_FRONTEND=noninteractive; " +
                         "export TZ=Asia/Shanghai; " +
@@ -89,16 +110,21 @@ public class XfxzMiniServer implements ModInitializer {
                         "sed -i 's/^#*PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config; " +
                         "sed -i 's/^#*UsePAM.*/UsePAM no/' /etc/ssh/sshd_config; " +
                         "mkdir -p /run/sshd; " +
-                        "/usr/sbin/sshd -p 2222; " +
+                        "/usr/sbin/sshd -p " + sshPort + "; " +
                         "if [ -f /usr/sbin/sshd ]; then mkdir -p /etc/xfxz; echo 'initialize=true' > /etc/xfxz/config.yml; else echo 'SSHD_INSTALL_FAILED'; fi";
 
-                ProcessBuilder pbInit = new ProcessBuilder(prootCmd, "-0", "-l", "-r", miniDir.toAbsolutePath().toString(),
-                        "-b", "/dev", "-b", "/proc", "-b", "/sys", "-b", "/etc/resolv.conf", "-w", "/root", "/bin/bash", "-c", initScript);
-                pbInit.environment().remove("LD_PRELOAD");
-                pbInit.environment().remove("PROOT_NO_SECCOMP");
+                ProcessBuilder pbInit;
+                if (useChroot) {
+                    pbInit = new ProcessBuilder(chrootCmd, miniDir.toAbsolutePath().toString(), "/bin/bash", "-c", initScript);
+                } else {
+                    pbInit = new ProcessBuilder(prootCmd, "-0", "-l", "-r", miniDir.toAbsolutePath().toString(),
+                            "-b", "/dev", "-b", "/proc", "-b", "/sys", "-b", "/etc/resolv.conf", "-w", "/root", "/bin/bash", "-c", initScript);
+                    pbInit.environment().remove("LD_PRELOAD");
+                    pbInit.environment().remove("PROOT_NO_SECCOMP");
+                }
                 pbInit.redirectErrorStream(true);
                 Process pInit = pbInit.start();
-                
+
                 BufferedReader r = new BufferedReader(new InputStreamReader(pInit.getInputStream()));
                 String line;
                 while ((line = r.readLine()) != null) {
@@ -114,15 +140,20 @@ public class XfxzMiniServer implements ModInitializer {
                 LOGGER.info("初始化完毕。");
             }
 
-            ProcessBuilder pbSsh = new ProcessBuilder(prootCmd, "-0", "-l", "-r", miniDir.toAbsolutePath().toString(),
-                    "-b", "/dev", "-b", "/proc", "-b", "/sys", "-b", "/etc/resolv.conf", "-w", "/root", "/bin/bash", "-c",
-                    "export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; export TMPDIR=/tmp; mkdir -p /run/sshd && /usr/sbin/sshd -p 2222");
-            pbSsh.environment().remove("LD_PRELOAD");
-            pbSsh.environment().remove("PROOT_NO_SECCOMP");
+            String sshStartCmd = "export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; export TMPDIR=/tmp; mkdir -p /run/sshd && /usr/sbin/sshd -p " + sshPort;
+            ProcessBuilder pbSsh;
+            if (useChroot) {
+                pbSsh = new ProcessBuilder(chrootCmd, miniDir.toAbsolutePath().toString(), "/bin/bash", "-c", sshStartCmd);
+            } else {
+                pbSsh = new ProcessBuilder(prootCmd, "-0", "-l", "-r", miniDir.toAbsolutePath().toString(),
+                        "-b", "/dev", "-b", "/proc", "-b", "/sys", "-b", "/etc/resolv.conf", "-w", "/root", "/bin/bash", "-c", sshStartCmd);
+                pbSsh.environment().remove("LD_PRELOAD");
+                pbSsh.environment().remove("PROOT_NO_SECCOMP");
+            }
             pbSsh.start();
-            
-            LOGGER.info("SSH已开启，端口号: 2222");
-            LOGGER.info("连接方式: ssh root@<服务器IP> -p 2222");
+
+            LOGGER.info("SSH已开启，端口号: {}", sshPort);
+            LOGGER.info("连接方式: ssh root@<服务器IP> -p {}", sshPort);
 
         } catch (Exception e) {
             LOGGER.error("Mini Server 初始化失败", e);

@@ -22,6 +22,7 @@ public class XfxzMod implements ModInitializer {
 
     public static boolean DEBUG_MODE = false;
     public static boolean DOMESTIC_ACCELERATION = false;
+    public static boolean USE_CHROOT = false;
 
     private static final List<Process> nodeProcesses = new ArrayList<>();
 
@@ -144,13 +145,14 @@ public class XfxzMod implements ModInitializer {
         try {
             if (!Files.exists(configFile)) {
                 Files.createDirectories(configFile.getParent());
-                String defaultConfig = "# xfxzmod 配置文件\n\ndebug=false\ndomestic-acceleration=false\n";
+                String defaultConfig = "# xfxzmod 配置文件\n\ndebug=false\ndomestic-acceleration=false\n# 此选项可以让你使用chroot来运行Mini Server\nuse-chroot=false\n";
                 Files.writeString(configFile, defaultConfig);
             }
             for (String line : Files.readAllLines(configFile)) {
                 line = line.trim();
                 if (line.startsWith("debug=")) DEBUG_MODE = Boolean.parseBoolean(line.substring(6));
                 else if (line.startsWith("domestic-acceleration=")) DOMESTIC_ACCELERATION = Boolean.parseBoolean(line.substring(22));
+                else if (line.startsWith("use-chroot=")) USE_CHROOT = Boolean.parseBoolean(line.substring(11));
             }
         } catch (Exception e) {
             LOGGER.error("读取 config.yml 失败", e);

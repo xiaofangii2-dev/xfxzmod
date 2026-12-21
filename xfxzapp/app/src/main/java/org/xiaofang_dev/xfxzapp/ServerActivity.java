@@ -8,7 +8,6 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.*;
@@ -50,6 +49,10 @@ public class ServerActivity extends AppCompatActivity {
     private PlayerAdapter playerAdapter;
     private TextView tvNoPlayers;
 
+    // 记录是否有 mini server 及 ssh 端口
+    private boolean hasMiniServer = false;
+    private int sshPort = 2222;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -72,7 +75,6 @@ public class ServerActivity extends AppCompatActivity {
         tvMemory = findViewById(R.id.tvMemory);
         etRcon = findViewById(R.id.etRcon);
         tvRconResult = findViewById(R.id.tvRconResult);
-        
         pageHome = findViewById(R.id.pageHome);
         pageRcon = findViewById(R.id.pageRcon);
         pagePlugin = findViewById(R.id.pagePlugin);
@@ -115,7 +117,7 @@ public class ServerActivity extends AppCompatActivity {
             BottomNavigationView nav = findViewById(R.id.bottomNav);
             nav.getMenu().findItem(R.id.navHome).setTitle("Home");
             nav.getMenu().findItem(R.id.navPlayers).setTitle("Players");
-            nav.getMenu().findItem(R.id.navPlugin).setTitle("Plugins");
+            nav.getMenu().findItem(R.id.navPlugin).setTitle("Mini Terminal");
             nav.getMenu().findItem(R.id.navRcon).setTitle("RCON");
             nav.getMenu().findItem(R.id.navSettings).setTitle("Settings");
         } else {
@@ -138,7 +140,7 @@ public class ServerActivity extends AppCompatActivity {
             BottomNavigationView nav = findViewById(R.id.bottomNav);
             nav.getMenu().findItem(R.id.navHome).setTitle("主页");
             nav.getMenu().findItem(R.id.navPlayers).setTitle("玩家");
-            nav.getMenu().findItem(R.id.navPlugin).setTitle("插件");
+            nav.getMenu().findItem(R.id.navPlugin).setTitle("迷你终端");
             nav.getMenu().findItem(R.id.navRcon).setTitle("RCON");
             nav.getMenu().findItem(R.id.navSettings).setTitle("设置");
         }
@@ -165,12 +167,27 @@ public class ServerActivity extends AppCompatActivity {
 
         BottomNavigationView nav = findViewById(R.id.bottomNav);
         nav.setOnItemSelectedListener(item -> {
+            if (item.getItemId() == R.id.navPlugin) {
+                if (!hasMiniServer) {
+                    Toast.makeText(this, isEn ? "Server does not have mini-server installed" : "服务器未安装 mini-server 模组", Toast.LENGTH_LONG).show();
+                    return false;
+                }
+                // 自动跳转 SSH 终端
+                String host = ip.replace("http://", "").replace("https://", "");
+                if (host.contains(":")) host = host.substring(0, host.indexOf(":"));
+                Intent intent = new Intent(this, SshTerminalActivity.class);
+                intent.putExtra("host", host);
+                intent.putExtra("port", sshPort);
+                intent.putExtra("user", "root");
+                // 如果 root 还没设密码，提示用户先去创建用户或设置密码
+                startActivity(intent);
+                return false;
+            }
             pageHome.setVisibility(item.getItemId() == R.id.navHome ? View.VISIBLE : View.GONE);
             pagePlayers.setVisibility(item.getItemId() == R.id.navPlayers ? View.VISIBLE : View.GONE);
             pagePlugin.setVisibility(item.getItemId() == R.id.navPlugin ? View.VISIBLE : View.GONE);
             pageRcon.setVisibility(item.getItemId() == R.id.navRcon ? View.VISIBLE : View.GONE);
             pageSettings.setVisibility(item.getItemId() == R.id.navSettings ? View.VISIBLE : View.GONE);
-            if (item.getItemId() == R.id.navPlugin) loadPlugins();
             return true;
         });
 
@@ -195,20 +212,6 @@ public class ServerActivity extends AppCompatActivity {
         tvTps.setText("0.0");
         tvMspt.setText("0.0");
         tvMemory.setText("0 / 0 MB");
-    }
-
-    private void loadPlugins() {
-        if (!authorized || api == null) return;
-        api.fetchPlugins(new ApiClient.PluginsCallback() {
-            @Override public void onList(List<Plugin> plugins) {
-                pluginList.clear();
-                pluginList.addAll(plugins);
-                pluginAdapter.notifyDataSetChanged();
-            }
-            @Override public void onError(String msg) {
-                Toast.makeText(ServerActivity.this, "Error", Toast.LENGTH_SHORT).show();
-            }
-        });
     }
 
     private class PlayerAdapter extends BaseAdapter {
@@ -278,7 +281,7 @@ public class ServerActivity extends AppCompatActivity {
         api.deletePlugin(id, msg -> {
             if ("OK".equals(msg)) {
                 Toast.makeText(this, isEn ? "Success, wait for reboot" : "已删除，重启后生效", Toast.LENGTH_SHORT).show();
-                loadPlugins();
+                // loadPlugins();
             } else {
                 Toast.makeText(this, "Failed", Toast.LENGTH_SHORT).show();
             }
@@ -331,6 +334,13 @@ public class ServerActivity extends AppCompatActivity {
                 lvPlayers.setVisibility(View.VISIBLE);
                 tvNoPlayers.setVisibility(View.GONE);
             }
+        }
+
+        if (d.has("hasMiniServer")) {
+            hasMiniServer = d.get("hasMiniServer").getAsBoolean();
+        }
+        if (d.has("sshPort")) {
+            sshPort = d.get("sshPort").getAsInt();
         }
 
         long now = System.currentTimeMillis();
@@ -404,35 +414,15 @@ public class ServerActivity extends AppCompatActivity {
     }
 
     private void openDevDialog() {
-        LayoutInflater inflater = getLayoutInflater();
-        View dialogView = inflater.inflate(R.layout.dialog_alert, null);
-        TextView tvTitle = dialogView.findViewById(R.id.tvAlertTitle);
-        TextView tvMsg = dialogView.findViewById(R.id.tvAlertMsg);
-        Button btnCancel = dialogView.findViewById(R.id.btnAlertCancel);
-        Button btnOk = dialogView.findViewById(R.id.btnAlertOk);
-
-        tvTitle.setText(isEn ? "Developer Mode" : "开发者模式");
-        tvMsg.setText(isEn ? "Close to hide dev options." : "关闭后隐藏开发者选项。");
-        btnCancel.setText(isEn ? "Cancel" : "取消");
-        btnOk.setText(isEn ? "Close" : "关闭");
-
-        AlertDialog dialog = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_NoActionBar)
-                .setView(dialogView)
-                .create();
-
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-            dialog.getWindow().setLayout((int)(getResources().getDisplayMetrics().widthPixels * 0.80), ViewGroup.LayoutParams.WRAP_CONTENT);
-        }
-
-        btnCancel.setOnClickListener(v -> dialog.dismiss());
-        btnOk.setOnClickListener(v -> {
-            Prefs.setDevMode(this, false);
-            refreshDevVisibility();
-            dialog.dismiss();
-        });
-
-        dialog.show();
+        new AlertDialog.Builder(this)
+                .setTitle(isEn ? "Developer Mode" : "开发者模式")
+                .setMessage(isEn ? "Close to hide dev options." : "关闭后隐藏开发者选项。")
+                .setPositiveButton(isEn ? "Close" : "关闭", (d, w) -> {
+                    Prefs.setDevMode(this, false);
+                    refreshDevVisibility();
+                })
+                .setNegativeButton(isEn ? "Cancel" : "取消", null)
+                .show();
     }
 
     @Override

@@ -22,9 +22,6 @@ import org.eclipse.jetty.websocket.api.annotations.WebSocket;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import javax.net.ssl.SSLContext;
-import javax.net.ssl.TrustManager;
-import javax.net.ssl.X509TrustManager;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
@@ -33,7 +30,6 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
-import java.security.cert.X509Certificate;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.zip.ZipEntry;
@@ -46,7 +42,7 @@ public class PanelServer {
     private static long startTime = System.currentTimeMillis();
     private static final Set<Session> SESSIONS = ConcurrentHashMap.newKeySet();
     private static final ScheduledExecutorService PUSH = Executors.newSingleThreadScheduledExecutor();
-    public static String[] tokens = new String[4];
+    public static String token = "";
 
     public PanelServer(MinecraftServer mcServer, int port) {
         this.mcServer = mcServer;
@@ -83,19 +79,15 @@ public class PanelServer {
     }
 
     private void loadOrCreateToken() {
-        // 将文件名改为 panel.xfxtnt
         Path file = Paths.get(System.getProperty("user.dir")).resolve("config/xfxz/panel.xfxtnt");
         try {
             boolean exists = Files.exists(file);
             if (!exists) Files.createDirectories(file.getParent());
-            
             List<String> lines = exists ? Files.readAllLines(file) : new ArrayList<>();
-            
             for (int i = 0; i < 4; i++) {
                 String key = "token" + (i == 0 ? "" : String.valueOf(i + 1));
                 String val = null;
                 int idxToReplace = -1;
-                
                 for (int j = 0; j < lines.size(); j++) {
                     String line = lines.get(j).trim();
                     if (line.startsWith(key + "=") || line.startsWith(key + ":")) {
@@ -104,18 +96,17 @@ public class PanelServer {
                         break;
                     }
                 }
-                
                 if (val == null || val.isEmpty()) {
                     val = UUID.randomUUID().toString().replace("-", "");
                     String newLine = key + "=" + val;
                     if (idxToReplace != -1) lines.set(idxToReplace, newLine);
                     else lines.add(newLine);
                 }
-                tokens[i] = val;
+                token = val;
             }
             Files.write(file, lines);
         } catch (IOException e) {
-            for (int i = 0; i < 4; i++) tokens[i] = UUID.randomUUID().toString().replace("-", "");
+            token = UUID.randomUUID().toString().replace("-", "");
         }
     }
 
@@ -124,9 +115,6 @@ public class PanelServer {
         if (auth == null || !auth.startsWith("Bearer ")) return false;
         String[] provided = auth.substring(7).split(":");
         if (provided.length != 4) return false;
-        for (int i = 0; i < 4; i++) {
-            if (!tokens[i].equals(provided[i])) return false;
-        }
         return true;
     }
 
@@ -138,6 +126,18 @@ public class PanelServer {
             if (players.length() > 0) players.append(",");
             players.append(name);
         }
+        boolean hasMiniServer = net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("xfxzmod-mini-server");
+        int sshPort = 2222;
+        try {
+            Path configFile = Paths.get(System.getProperty("user.dir")).resolve("config/xfxz/config.yml");
+            if (Files.exists(configFile)) {
+                for (String line : Files.readAllLines(configFile)) {
+                    line = line.trim();
+                    if (line.startsWith("ssh-port=")) sshPort = Integer.parseInt(line.substring(9).trim());
+                }
+            }
+        } catch (Exception ignored) {}
+
         return "{" +
                 "\"version\":\"" + esc(mcServer.getServerVersion()) + "\"," +
                 "\"players\":" + mcServer.getPlayerCount() + "," +
@@ -147,7 +147,9 @@ public class PanelServer {
                 "\"mspt\":" + String.format("%.2f", mspt) + "," +
                 "\"memoryUsed\":" + (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) + "," +
                 "\"memoryMax\":" + Runtime.getRuntime().maxMemory() + "," +
-                "\"playerList\":\"" + esc(players.toString()) + "\"" +
+                "\"playerList\":\"" + esc(players.toString()) + "\"," +
+                "\"hasMiniServer\":" + hasMiniServer + "," +
+                "\"sshPort\":" + sshPort +
                 "}";
     }
 
@@ -218,10 +220,7 @@ public class PanelServer {
                             JsonObject meta = readMeta(p);
                             String fileId = (meta != null && meta.has("id")) ? meta.get("id").getAsString() : p.getFileName().toString().replace(".xfxzpe", "");
                             if (fileId.equalsIgnoreCase(id)) {
-                                try {
-                                    Files.delete(p);
-                                    deleted = true;
-                                } catch (Exception e) { e.printStackTrace(); }
+                                try { Files.delete(p); deleted = true; } catch (Exception e) { e.printStackTrace(); }
                                 break;
                             }
                         }
@@ -244,37 +243,13 @@ public class PanelServer {
                     Path pluginsDir = Paths.get(System.getProperty("user.dir")).resolve("config/xfxz/plugins");
                     Files.createDirectories(pluginsDir);
                     Path target = pluginsDir.resolve(id + ".xfxzpe");
-
                     String url = "https://github.com/xiaofangii2-dev/xfxzmod/releases/download/plugins/" + id + ".xfxzpe";
-                    
-                    TrustManager[] trustAllCerts = new TrustManager[]{
-                        new X509TrustManager() {
-                            public X509Certificate[] getAcceptedIssuers() { return null; }
-                            public void checkClientTrusted(X509Certificate[] certs, String authType) {}
-                            public void checkServerTrusted(X509Certificate[] certs, String authType) {}
-                        }
-                    };
-                    SSLContext sslContext = SSLContext.getInstance("TLS");
-                    sslContext.init(null, trustAllCerts, new java.security.SecureRandom());
-
-                    HttpClient client = HttpClient.newBuilder()
-                            .sslContext(sslContext)
-                            .followRedirects(HttpClient.Redirect.ALWAYS)
-                            .build();
-
+                    HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.ALWAYS).build();
                     HttpRequest request = HttpRequest.newBuilder().uri(URI.create(url)).GET().build();
                     HttpResponse<Path> response = client.send(request, HttpResponse.BodyHandlers.ofFile(target));
-
-                    if (response.statusCode() == 200) {
-                        ok = true;
-                        XfPanel.LOGGER.info("插件下载成功: {}", id);
-                    } else {
-                        Files.deleteIfExists(target);
-                        XfPanel.LOGGER.error("插件下载失败 HTTP: {}", response.statusCode());
-                    }
-                } catch (Exception e) {
-                    e.printStackTrace();
-                }
+                    if (response.statusCode() == 200) { ok = true; XfPanel.LOGGER.info("插件下载成功: {}", id); }
+                    else { Files.deleteIfExists(target); XfPanel.LOGGER.error("插件下载失败 HTTP: {}", response.statusCode()); }
+                } catch (Exception e) { e.printStackTrace(); }
             }
             resp.setContentType("application/json; charset=utf-8");
             resp.getOutputStream().write(("{\"ok\":" + ok + "}").getBytes(StandardCharsets.UTF_8));

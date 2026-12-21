@@ -17,7 +17,7 @@
 - **xfxzmod**：主模组，核心命令、控制台增强、AI 聊天、维度传送、Node.js 插件管理
 - **xfxzlib**：依赖库模组
 - **xfxzPluginLoader**：旧版 `.xfxzpe` 插件加载器
-- **xfxzmod-mini-server**：内嵌 Ubuntu 环境，通过 proot 运行，提供 SSH 服务
+- **xfxzmod-mini-server**：内嵌 Ubuntu 环境，通过 proot/chroot 运行，提供 SSH 服务
 - **plugins/MyThon**：示例插件
 - **plugins/XfPanel**：Web 面板插件，为 Android 客户端提供 HTTP 和 WebSocket 服务
 - **xfxzapp**：Android 管理端
@@ -42,7 +42,7 @@ AI 聊天开关。不需要 OP。
 - 默认模型：`xenon-v1.1-flash:1214b`
 
 ### `/xfxz`
-综合管理命令，需要 OP（原版 OP 或模组 OP）。
+综合管理命令，需要原版 OP 或模组 OP。
 - `/xfxz version` — 查看版本
 - `/xfxz reload` — 重载配置并重新生成插件包
 - `/xfxz op add|rm|ls <玩家>` — 管理模组 OP
@@ -76,12 +76,18 @@ AI 聊天开关。不需要 OP。
 ## Mini Server
 
 ### 原理
-通过 proot 在 Termux/Linux 上运行内嵌的 Ubuntu 24.04.5 LTS 根文件系统，并启动 SSH 服务。
+通过 proot 或 chroot 在 Termux/Linux 上运行内嵌的 Ubuntu 24.04.5 LTS 根文件系统，并启动 SSH 服务。
 
 ### 前置要求
-- 系统已安装 `proot`（Linux / Termux）
+- 系统已安装 `proot` 或具备 `chroot` 权限（Linux / Termux）
 - 系统已安装 `node`（新插件需要）
 - 非 Windows 系统（Windows 下直接崩溃）
+
+### 配置文件（`config/xfxz/config.yml`）
+- `debug=false` — 是否开启详细日志
+- `domestic-acceleration=false` — 是否使用 Gitee 加速下载
+- `use-chroot=false` — 是否使用 chroot 代替 proot（s390x 等无 proot 环境可开启）
+- `ssh-port=2222` — SSH 服务监听的端口号
 
 ### 首次启动流程
 1. 自动从 assets 解压对应架构的 Ubuntu rootfs 到 `config/xfxz/mini/`
@@ -92,41 +98,38 @@ AI 聊天开关。不需要 OP。
 6. 将 `apt` 软链接为 `apk`
 7. 写入 `/etc/hosts` 和 `/etc/sudoers.d/root`
 8. 配置 sshd 允许 root 登录及密码认证
-9. 启动 sshd，监听端口 2222
+9. 启动 sshd，监听配置的端口（默认 2222）
 10. 写入 `/etc/xfxz/config.yml` 标记初始化完成
 
 后续启动会跳过初始化流程，直接启动 sshd。
 
-### 连接方式
-    ssh -p 2222 root@<服务器IP>
+### 依赖目录
+系统检测通过后，会把 `node`、`proot`、`chroot` 的真实可执行文件软链接到 `config/xfxz/depends/` 下，后续所有相关调用都优先使用这里的软链接。
 
-首次初始化默认不设 root 密码，需自行配置。或通过 /xfxz mini user add 在游戏内交互创建带 sudo 权限的普通用户。
+### 连接方式
+- SSH 连接：`ssh -p <端口> root@<服务器IP>`
+- Android 客户端：点击底部“迷你终端”（MS 图标），自动使用面板返回的端口连接 SSH，界面外圈为淡绿色背景，中间纯黑终端白字
 
 ### 游戏内用户管理
-
 - `/xfxz mini user add`
   - 输入用户名（禁止使用 root）
   - 输入密码
-  - 自动创建带 sudo 权限的用户
+  - 自动创建带 sudo 权限的用户并写入 `/etc/sudoers.d/`
 - `/xfxz mini user rm`
   - 输入要删除的用户名
   - 再次输入该用户的密码确认
   - 自动删除用户及对应 sudoers 文件
 
 ### 欢迎词
-
 每次 SSH 登录后终端显示：
-
-    Ubuntu 24.04.5 LTS
-    Welcome to xfxzmod-mini-server
-
-    You can use the "apk" use the command.
-    Current time: <当前时间>
+- Ubuntu 24.04.5 LTS
+- Welcome to xfxzmod-mini-server
+- You can use the "apk" use the command.
+- Current time: <当前时间>
 
 ### 已知限制
-
-- proot 环境下部分 systemd 相关的 post-install 脚本会报 Failed to resolve user/group，不影响实际使用
-- groups 命令会报 cannot find name for group ID，因 Termux GID 未在 Ubuntu 的 /etc/group 中定义
+- proot 环境下部分 systemd 相关的 post-install 脚本会报 `Failed to resolve user/group`，不影响实际使用
+- `groups` 命令会报 `cannot find name for group ID`，因 Termux GID 未在 Ubuntu 的 `/etc/group` 中定义
 - Windows 系统不支持 Mini Server
 
 ---
@@ -136,7 +139,7 @@ AI 聊天开关。不需要 OP。
 - 首次启动引导配置连接信息，支持 4 个 Token 验证
 - 内置小方块状态面板
 - 玩家管理：踢出 / 给 OP / 清除 OP
-- 插件管理：查看、卸载、商店下载
+- 迷你终端：底部 MS 图标，检测到 mini-server 后自动连接 SSH
 - RCON 远程执行命令并获取纯文本输出
 - 看门狗：TPS / MSPT 阈值监控，触发时弹窗+通知
 - 支持中英双语切换及数据刷新间隔自定义
@@ -145,9 +148,9 @@ AI 聊天开关。不需要 OP。
 
 ## Web 面板 XfPanel
 
-基于 Jetty 11，监听 18923 端口，配置文件为 config/xfxz/panel.xfxtnt。
+基于 Jetty 11，监听 18923 端口，配置文件为 `config/xfxz/panel.xfxtnt`。
 
-- `GET /api/status` — 服务器状态
+- `GET /api/status` — 服务器状态（含 hasMiniServer 和 sshPort 字段）
 - `POST /api/rcon` — 执行命令并返回文本输出
 - `GET /api/plugins` — 获取插件列表
 - `POST /api/plugins/download` — 服务端代下载插件
@@ -158,13 +161,9 @@ AI 聊天开关。不需要 OP。
 
 ## 构建
 
-需要 JDK 25。在根目录执行：
+需要 JDK 25。在根目录执行 `./gradlew build`。
 
-    ./gradlew build
-
-产物在各自子项目 build/libs/ 下。Android 客户端需要进入 xfxzapp/ 执行：
-
-    ./gradlew assembleDebug
+产物在各自子项目 `build/libs/` 下。Android 客户端需要进入 `xfxzapp/` 执行 `./gradlew assembleDebug`。
 
 ---
 

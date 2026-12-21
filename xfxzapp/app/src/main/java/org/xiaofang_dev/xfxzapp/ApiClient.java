@@ -18,6 +18,7 @@ public class ApiClient {
     private final String baseUrl;
     private final String token;
     private final int intervalSec;
+    private WebSocket ws;
     private boolean polling = false;
     private Runnable pollTask;
 
@@ -31,8 +32,8 @@ public class ApiClient {
         this.token = token;
         this.intervalSec = intervalSec;
         this.client = new OkHttpClient.Builder()
-                .connectTimeout(10, TimeUnit.SECONDS)
-                .readTimeout(10, TimeUnit.SECONDS)
+                .connectTimeout(intervalSec + 5L, TimeUnit.SECONDS)
+                .readTimeout(intervalSec * 2L, TimeUnit.SECONDS)
                 .build();
     }
 
@@ -50,7 +51,6 @@ public class ApiClient {
         });
     }
 
-    // 使用轮询代替 WebSocket，这样可以动态修改刷新时间
     public void startPolling(StatusCallback ok, ErrorCallback err) {
         polling = true;
         doPoll(ok, err);
@@ -114,5 +114,6 @@ public class ApiClient {
     public void close() {
         polling = false;
         if (pollTask != null) main.removeCallbacks(pollTask);
+        if (ws != null) ws.close(1000, "bye");
     }
 }

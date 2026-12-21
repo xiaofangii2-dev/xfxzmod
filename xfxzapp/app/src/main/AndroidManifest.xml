@@ -30,6 +30,7 @@
         <activity android:name=".LanguageActivity" android:exported="false" />
         <activity android:name=".IntervalActivity" android:exported="false" />
         <activity android:name=".StoreActivity" android:exported="false" />
+        <activity android:name=".SshTerminalActivity" android:exported="false" />
         <activity android:name=".StoreDetailActivity" android:exported="false" />
         
         <provider
