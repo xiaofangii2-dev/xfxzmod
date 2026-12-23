@@ -23,6 +23,7 @@ public class XfxzMod implements ModInitializer {
     public static boolean DEBUG_MODE = false;
     public static boolean DOMESTIC_ACCELERATION = false;
     public static boolean USE_CHROOT = false;
+    public static int SSH_PORT = 2222;
 
     private static final List<Process> nodeProcesses = new ArrayList<>();
 
@@ -77,7 +78,14 @@ public class XfxzMod implements ModInitializer {
             else if (Files.exists(Paths.get("/bin/bash"))) bashPath = "/bin/bash";
             else if (Files.exists(Paths.get("/usr/bin/bash"))) bashPath = "/usr/bin/bash";
 
-            ProcessBuilder pb = new ProcessBuilder(isWin ? "cmd.exe" : bashPath, tempScript.toAbsolutePath().toString());
+            List<String> cmd = new ArrayList<>();
+            cmd.add(bashPath);
+            cmd.add(tempScript.toAbsolutePath().toString());
+            if (USE_CHROOT) {
+                cmd.add("--use-chroot");
+            }
+
+            ProcessBuilder pb = new ProcessBuilder(cmd);
             pb.redirectErrorStream(true);
             Process process = pb.start();
             BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()));
@@ -93,7 +101,7 @@ public class XfxzMod implements ModInitializer {
             process.waitFor();
             Files.deleteIfExists(tempScript);
 
-            if (missingProot) throw new RuntimeException("缺少 Proot 环境。");
+            if (!USE_CHROOT && missingProot) throw new RuntimeException("缺少 Proot 环境。");
             if (missingNode) throw new RuntimeException("缺少 Node.js 环境。");
         } catch (Exception e) {
             LOGGER.error("环境检测失败", e);
@@ -145,7 +153,15 @@ public class XfxzMod implements ModInitializer {
         try {
             if (!Files.exists(configFile)) {
                 Files.createDirectories(configFile.getParent());
-                String defaultConfig = "# xfxzmod 配置文件\n\ndebug=false\ndomestic-acceleration=false\n# 此选项可以让你使用chroot来运行Mini Server\nuse-chroot=false\n";
+                String defaultConfig = "# xfxzmod 配置文件\n\n" +
+                        "# 是否开启debug，顾名思义开启debug模式可以看详细日志，不推荐普通人开启，适合开发者开启\n" +
+                        "debug=false\n" +
+                        "# 在中国访问GitHub一定很慢吧，打开这个开关可以让你使用国内更快的Gitee！\n" +
+                        "domestic-acceleration=false\n" +
+                        "# 此选项可以让你使用chroot来运行Mini Server\n" +
+                        "use-chroot=false\n" +
+                        "# ssh 端口号\n" +
+                        "ssh-port=2222\n";
                 Files.writeString(configFile, defaultConfig);
             }
             for (String line : Files.readAllLines(configFile)) {
@@ -153,6 +169,9 @@ public class XfxzMod implements ModInitializer {
                 if (line.startsWith("debug=")) DEBUG_MODE = Boolean.parseBoolean(line.substring(6));
                 else if (line.startsWith("domestic-acceleration=")) DOMESTIC_ACCELERATION = Boolean.parseBoolean(line.substring(22));
                 else if (line.startsWith("use-chroot=")) USE_CHROOT = Boolean.parseBoolean(line.substring(11));
+                else if (line.startsWith("ssh-port=")) {
+                    try { SSH_PORT = Integer.parseInt(line.substring(9).trim()); } catch (Exception ignored) {}
+                }
             }
         } catch (Exception e) {
             LOGGER.error("读取 config.yml 失败", e);

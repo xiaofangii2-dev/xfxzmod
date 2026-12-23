@@ -11,6 +11,8 @@ import java.io.InputStreamReader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.List;
 
 public class XfxzMiniServer implements ModInitializer {
     public static final String MOD_ID = "xfxzmod-mini-server";
@@ -44,7 +46,6 @@ public class XfxzMiniServer implements ModInitializer {
             }
         } catch (Exception ignored) {}
 
-        // 全部使用 depends 目录里的软链接
         Path dependsDir = configRoot.resolve("depends");
         Path prootExec = dependsDir.resolve("proot");
         Path chrootExec = dependsDir.resolve("chroot");
