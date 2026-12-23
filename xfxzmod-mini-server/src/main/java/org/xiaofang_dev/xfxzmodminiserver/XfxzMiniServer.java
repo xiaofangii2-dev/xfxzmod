@@ -46,13 +46,6 @@ public class XfxzMiniServer implements ModInitializer {
             }
         } catch (Exception ignored) {}
 
-        Path dependsDir = configRoot.resolve("depends");
-        Path prootExec = dependsDir.resolve("proot");
-        Path chrootExec = dependsDir.resolve("chroot");
-
-        String prootCmd = Files.exists(prootExec) ? prootExec.toAbsolutePath().toString() : "proot";
-        String chrootCmd = Files.exists(chrootExec) ? chrootExec.toAbsolutePath().toString() : "chroot";
-
         try {
             if (!Files.exists(miniDir)) {
                 Files.createDirectories(miniDir);
@@ -73,67 +66,10 @@ public class XfxzMiniServer implements ModInitializer {
                 Files.deleteIfExists(tarFile);
             }
 
-            if (!Files.exists(etcConfig)) {
+            boolean needInit = !Files.exists(etcConfig);
+            if (needInit) {
                 LOGGER.info("正在进行首次环境初始化，请稍候...");
-
-                String initScript = "export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; " +
-                        "export DEBIAN_FRONTEND=noninteractive; " +
-                        "export TZ=Asia/Shanghai; " +
-                        "export TMPDIR=/tmp; " +
-                        "mkdir -p /tmp && chmod 1777 /tmp; " +
-                        "echo 'nameserver 114.114.114.114' > /etc/resolv.conf; " +
-                        "echo 'nameserver 223.5.5.5' >> /etc/resolv.conf; " +
-                        "echo '127.0.0.1 localhost' >> /etc/hosts; " +
-                        "ln -sf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime; " +
-                        "echo 'Asia/Shanghai' > /etc/timezone; " +
-                        "cat > /etc/apt/apt.conf.d/99force-ipv4 << 'IPV4'\nAcquire::ForceIPv4 \"true\";\nIPV4\n" +
-                        "cat > /etc/apt/sources.list.d/ubuntu.sources << 'SOURCES'\n" +
-                        "Types: deb\nURIs: http://mirrors.tuna.tsinghua.edu.cn/ubuntu-ports/\nSuites: noble noble-updates noble-backports\nComponents: main universe restricted multiverse\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n\n" +
-                        "Types: deb\nURIs: http://mirrors.tuna.tsinghua.edu.cn/ubuntu-ports/\nSuites: noble-security\nComponents: main universe restricted multiverse\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\nSOURCES\n" +
-                        "apt-get update; " +
-                        "apt-get install -y openssh-server locales ca-certificates sudo; " +
-                        "sed -i 's/# en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen; " +
-                        "sed -i 's/# zh_CN.UTF-8 UTF-8/zh_CN.UTF-8 UTF-8/' /etc/locale.gen; " +
-                        "locale-gen en_US.UTF-8 zh_CN.UTF-8; " +
-                        "echo 'LANG=zh_CN.UTF-8' > /etc/default/locale; " +
-                        "ln -sf /usr/bin/apt /usr/local/bin/apk; " +
-                        "mkdir -p /root; " +
-                        "echo 'root ALL=(ALL) ALL' > /etc/sudoers.d/root; " +
-                        "chmod 440 /etc/sudoers.d/root; " +
-                        "cat >> /root/.bashrc << 'WELCOME'\n" +
-                        "echo 'Ubuntu 24.04.5 LTS'\n" +
-                        "echo 'Welcome to xfxzmod-mini-server'\n" +
-                        "echo ''\n" +
-                        "echo 'You can use the \"apk\" use the command.'\n" +
-                        "echo \"Current time: \\$(date '+%Y-%m-%d %H:%M:%S')\"\n" +
-                        "WELCOME\n" +
-                        "sed -i 's/^#*PermitRootLogin.*/PermitRootLogin yes/' /etc/ssh/sshd_config; " +
-                        "sed -i 's/^#*PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config; " +
-                        "sed -i 's/^#*UsePAM.*/UsePAM no/' /etc/ssh/sshd_config; " +
-                        "mkdir -p /run/sshd; " +
-                        "/usr/sbin/sshd -p " + sshPort + "; " +
-                        "if [ -f /usr/sbin/sshd ]; then mkdir -p /etc/xfxz; echo 'initialize=true' > /etc/xfxz/config.yml; else echo 'SSHD_INSTALL_FAILED'; fi";
-
-                ProcessBuilder pbInit;
-                if (useChroot) {
-                    pbInit = new ProcessBuilder(chrootCmd, miniDir.toAbsolutePath().toString(), "/bin/bash", "-c", initScript);
-                } else {
-                    pbInit = new ProcessBuilder(prootCmd, "-0", "-l", "-r", miniDir.toAbsolutePath().toString(),
-                            "-b", "/dev", "-b", "/proc", "-b", "/sys", "-b", "/etc/resolv.conf", "-w", "/root", "/bin/bash", "-c", initScript);
-                    pbInit.environment().remove("LD_PRELOAD");
-                    pbInit.environment().remove("PROOT_NO_SECCOMP");
-                }
-                pbInit.redirectErrorStream(true);
-                Process pInit = pbInit.start();
-
-                BufferedReader r = new BufferedReader(new InputStreamReader(pInit.getInputStream()));
-                String line;
-                while ((line = r.readLine()) != null) {
-                    if (line.contains("Setting up") || line.contains("Reading package") || line.contains("Failed") || line.contains("Error") || line.contains("SSHD_INSTALL_FAILED")) {
-                        LOGGER.info("[MiniServer Init] {}", line);
-                    }
-                }
-                pInit.waitFor();
+                runScript(useChroot, miniDir, sshPort, "init");
                 if (!Files.exists(etcConfig)) {
                     LOGGER.error("Mini Server 初始化失败");
                     throw new RuntimeException("Mini Server 初始化失败");
@@ -141,18 +77,7 @@ public class XfxzMiniServer implements ModInitializer {
                 LOGGER.info("初始化完毕。");
             }
 
-            String sshStartCmd = "export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; export TMPDIR=/tmp; mkdir -p /run/sshd && /usr/sbin/sshd -p " + sshPort;
-            ProcessBuilder pbSsh;
-            if (useChroot) {
-                pbSsh = new ProcessBuilder(chrootCmd, miniDir.toAbsolutePath().toString(), "/bin/bash", "-c", sshStartCmd);
-            } else {
-                pbSsh = new ProcessBuilder(prootCmd, "-0", "-l", "-r", miniDir.toAbsolutePath().toString(),
-                        "-b", "/dev", "-b", "/proc", "-b", "/sys", "-b", "/etc/resolv.conf", "-w", "/root", "/bin/bash", "-c", sshStartCmd);
-                pbSsh.environment().remove("LD_PRELOAD");
-                pbSsh.environment().remove("PROOT_NO_SECCOMP");
-            }
-            pbSsh.start();
-
+            runScript(useChroot, miniDir, sshPort, "start");
             LOGGER.info("SSH已开启，端口号: {}", sshPort);
             LOGGER.info("连接方式: ssh root@<服务器IP> -p {}", sshPort);
 
@@ -160,5 +85,39 @@ public class XfxzMiniServer implements ModInitializer {
             LOGGER.error("Mini Server 初始化失败", e);
             throw new RuntimeException(e);
         }
+    }
+
+    private void runScript(boolean useChroot, Path miniDir, int sshPort, String mode) throws Exception {
+        String scriptName = useChroot ? "chroot.sh" : "proot.sh";
+        InputStream is = getClass().getResourceAsStream("/scripts/" + scriptName);
+        if (is == null) throw new RuntimeException("找不到脚本: " + scriptName);
+
+        Path tempScript = Files.createTempFile("xfxz-mini-", ".sh");
+        Files.copy(is, tempScript, StandardCopyOption.REPLACE_EXISTING);
+        tempScript.toFile().setExecutable(true);
+
+        List<String> cmd = new ArrayList<>();
+        cmd.add("/bin/bash");
+        cmd.add(tempScript.toAbsolutePath().toString());
+        cmd.add(miniDir.toAbsolutePath().toString());
+        cmd.add(String.valueOf(sshPort));
+        cmd.add(mode);
+
+        ProcessBuilder pb = new ProcessBuilder(cmd);
+        pb.environment().remove("LD_PRELOAD");
+        pb.environment().remove("PROOT_NO_SECCOMP");
+        pb.redirectErrorStream(true);
+        Process p = pb.start();
+
+        BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream()));
+        String line;
+        while ((line = r.readLine()) != null) {
+            if (line.contains("Setting up") || line.contains("Reading package") || line.contains("Failed")
+                    || line.contains("Error") || line.contains("SSHD_INSTALL_FAILED") || line.contains("Operation not permitted")) {
+                LOGGER.info("[MiniServer {}] {}", mode, line);
+            }
+        }
+        p.waitFor();
+        Files.deleteIfExists(tempScript);
     }
 }
