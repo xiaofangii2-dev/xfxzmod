@@ -1,10 +1,12 @@
 package org.xiaofang_dev.xfxzmod;
 
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -13,17 +15,34 @@ public class MiniUserManager {
     private enum State { IDLE, ADD_USER, ADD_PASS, RM_USER, RM_PASS }
     private static final Map<UUID, State> states = new HashMap<>();
     private static final Map<UUID, String> tempUser = new HashMap<>();
-    private static final Map<UUID, String> tempPass = new HashMap<>();
 
     public static void onChat(ServerPlayer player, String message) {
         UUID id = player.getUUID();
         State s = states.getOrDefault(id, State.IDLE);
         if (s == State.IDLE) return;
 
-        String prootPath = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir()
-                .resolve("xfxz/depends/proot").toAbsolutePath().toString();
-        String miniPath = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir()
-                .resolve("xfxz/mini").toAbsolutePath().toString();
+        Path configRoot = FabricLoader.getInstance().getConfigDir().resolve("xfxz");
+        boolean useChroot = false;
+        try {
+            Path configFile = configRoot.resolve("config.yml");
+            if (Files.exists(configFile)) {
+                for (String line : Files.readAllLines(configFile)) {
+                    line = line.trim();
+                    if (line.startsWith("use-chroot=")) useChroot = Boolean.parseBoolean(line.substring(11));
+                }
+            }
+        } catch (Exception ignored) {}
+
+        String execPath;
+        if (useChroot) {
+            Path chrootExec = configRoot.resolve("depends/chroot");
+            execPath = Files.exists(chrootExec) ? chrootExec.toAbsolutePath().toString() : "chroot";
+        } else {
+            Path prootExec = configRoot.resolve("depends/proot");
+            execPath = Files.exists(prootExec) ? prootExec.toAbsolutePath().toString() : "proot";
+        }
+
+        Path miniPath = configRoot.resolve("mini");
 
         if (s == State.ADD_USER) {
             if (message.equalsIgnoreCase("root")) {
@@ -36,11 +55,11 @@ public class MiniUserManager {
         } else if (s == State.ADD_PASS) {
             String user = tempUser.get(id);
             String pass = message;
-            execProot(prootPath, miniPath, "useradd -m -s /bin/bash " + user + " && echo '" + user + ":" + pass + "' | chpasswd && usermod -aG sudo " + user);
+            String cmd = "useradd -m -s /bin/bash " + user + " && echo '" + user + ":" + pass + "' | chpasswd && usermod -aG sudo " + user + " && echo '" + user + " ALL=(ALL) ALL' > /etc/sudoers.d/" + user + " && chmod 440 /etc/sudoers.d/" + user;
+            execMini(execPath, miniPath, useChroot, cmd);
             player.sendSystemMessage(Component.literal("用户 " + user + " 创建成功（已加入 sudo 组）"));
             states.put(id, State.IDLE);
             tempUser.remove(id);
-            tempPass.remove(id);
         } else if (s == State.RM_USER) {
             if (message.equalsIgnoreCase("root")) {
                 player.sendSystemMessage(Component.literal("不能删除 root 用户，请输入其他用户名"));
@@ -52,24 +71,30 @@ public class MiniUserManager {
         } else if (s == State.RM_PASS) {
             String user = tempUser.get(id);
             String pass = message;
-            if (checkPass(prootPath, miniPath, user, pass)) {
-                execProot(prootPath, miniPath, "userdel -r " + user);
+            if (checkPass(execPath, miniPath, useChroot, user, pass)) {
+                execMini(execPath, miniPath, useChroot, "userdel -r " + user + " && rm -f /etc/sudoers.d/" + user);
                 player.sendSystemMessage(Component.literal("用户 " + user + " 已删除"));
             } else {
                 player.sendSystemMessage(Component.literal("密码错误，取消删除。"));
             }
             states.put(id, State.IDLE);
             tempUser.remove(id);
-            tempPass.remove(id);
         }
     }
 
-    private static boolean checkPass(String proot, String mini, String user, String pass) {
+    private static boolean checkPass(String execPath, Path miniPath, boolean useChroot, String user, String pass) {
         try {
-            ProcessBuilder pb = new ProcessBuilder(proot, "-0", "-l", "-r", mini,
-                    "-b", "/dev", "-b", "/proc", "-b", "/sys", "-b", "/etc/resolv.conf", "-w", "/root",
-                    "/bin/bash", "-c", "echo '" + user + ":" + pass + "' | chpasswd --crypt-method NONE");
-            pb.environment().remove("LD_PRELOAD");
+            ProcessBuilder pb;
+            String cmd = "echo '" + user + ":" + pass + "' | chpasswd --crypt-method NONE";
+            if (useChroot) {
+                pb = new ProcessBuilder(execPath, miniPath.toAbsolutePath().toString(), "/bin/bash", "-c",
+                        "export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; " + cmd);
+            } else {
+                pb = new ProcessBuilder(execPath, "-0", "-l", "-r", miniPath.toAbsolutePath().toString(),
+                        "-b", "/dev", "-b", "/proc", "-b", "/sys", "-b", "/etc/resolv.conf", "-w", "/root",
+                        "/bin/bash", "-c", "export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; " + cmd);
+                pb.environment().remove("LD_PRELOAD");
+            }
             Process p = pb.start();
             return p.waitFor() == 0;
         } catch (Exception e) {
@@ -77,12 +102,18 @@ public class MiniUserManager {
         }
     }
 
-    private static void execProot(String proot, String mini, String cmd) {
+    private static void execMini(String execPath, Path miniPath, boolean useChroot, String cmd) {
         try {
-            ProcessBuilder pb = new ProcessBuilder(proot, "-0", "-l", "-r", mini,
-                    "-b", "/dev", "-b", "/proc", "-b", "/sys", "-b", "/etc/resolv.conf", "-w", "/root",
-                    "/bin/bash", "-c", "export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; " + cmd);
-            pb.environment().remove("LD_PRELOAD");
+            ProcessBuilder pb;
+            if (useChroot) {
+                pb = new ProcessBuilder(execPath, miniPath.toAbsolutePath().toString(), "/bin/bash", "-c",
+                        "export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; " + cmd);
+            } else {
+                pb = new ProcessBuilder(execPath, "-0", "-l", "-r", miniPath.toAbsolutePath().toString(),
+                        "-b", "/dev", "-b", "/proc", "-b", "/sys", "-b", "/etc/resolv.conf", "-w", "/root",
+                        "/bin/bash", "-c", "export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; " + cmd);
+                pb.environment().remove("LD_PRELOAD");
+            }
             pb.start();
         } catch (Exception e) {
             XfxzMod.LOGGER.error("执行 mini 命令失败", e);
